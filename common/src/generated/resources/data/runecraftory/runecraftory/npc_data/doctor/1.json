@@ -50,9 +50,5 @@
   "profession": [
     "runecraftory:doctor"
   ],
-  "relation": {
-    "relation_ship_state": "DEFAULT"
-  },
-  "required_quests": [],
   "weight": 50
 }

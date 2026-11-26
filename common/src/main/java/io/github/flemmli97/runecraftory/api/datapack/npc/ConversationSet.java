@@ -81,7 +81,7 @@ public record ConversationSet(String fallbackKey, @Nullable ResourceLocation mis
         List<Map.Entry<String, Conversation>> filtered = new ArrayList<>();
         for (Map.Entry<String, ConversationSet.Conversation> entry : this.conversations().entrySet()) {
             int priority = filter.apply(entry);
-            if (priority < currentPriority) {
+            if (entry.getValue().dialogues().isEmpty() || priority < currentPriority) {
                 continue;
             }
             if (priority > currentPriority) {
@@ -327,7 +327,6 @@ public record ConversationSet(String fallbackKey, @Nullable ResourceLocation mis
                 inst.group(ResourceLocation.CODEC.fieldOf("npc_id").forGetter(Participant::npcID),
                         LootItemCondition.DIRECT_CODEC.listOf().fieldOf("conditions").forGetter(d -> Arrays.stream(d.conditions).toList())
                 ).apply(inst, (npc, conditions) -> new Participant(npc, conditions.toArray(new LootItemCondition[0]))));
-
 
         public boolean test(LootContext ctx) {
             for (LootItemCondition condition : this.conditions)

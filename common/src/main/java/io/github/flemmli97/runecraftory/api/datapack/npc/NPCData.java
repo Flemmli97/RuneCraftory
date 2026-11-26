@@ -40,53 +40,49 @@ import java.util.function.Function;
 
 public record NPCData(@Nullable String name, @Nullable String surname,
                       Gender gender, List<NPCProfession> profession, @Nullable List<NPCLookId> look,
-                      @Nullable Pair<Season, Integer> birthday,
-                      int weight,
-                      Map<ConversationContext, ResourceLocation> interactions,
+                      @Nullable Pair<Season, Integer> birthday, int weight, int unique,
+                      Map<ConversationContext, ResourceLocation> interactions, Map<String, Gift> giftItems,
+                      RelationShipState relationShipState, List<ResourceLocation> possibleChildren,
                       Set<ResourceLocation> requiredQuests,
-                      Map<String, Gift> giftItems, @Nullable NPCSchedule.Schedule schedule,
-                      @Nullable Map<Holder<Attribute>, Double> baseStats,
+                      @Nullable NPCSchedule.Schedule schedule,
+                      int baseLevel, @Nullable Map<Holder<Attribute>, Double> baseStats,
                       @Nullable Map<Holder<Attribute>, Double> statIncrease,
-                      int baseLevel, @Nullable List<ResourceLocation> combatActions, int unique,
-                      RelationShipState relationShipState, List<ResourceLocation> possibleChildren) {
+                      @Nullable List<ResourceLocation> combatActions) {
 
     public static final Map<Holder<Attribute>, Double> DEFAULT_GAIN = Map.of(Attributes.MAX_HEALTH, 5d, Attributes.ATTACK_DAMAGE, 0.5,
             RuneCraftoryAttributes.DEFENCE.asHolder(), 0.2, RuneCraftoryAttributes.MAGIC_ATTACK.asHolder(), 0.5, RuneCraftoryAttributes.MAGIC_DEFENCE.asHolder(), 0.2);
     public static final ReloadableHolder<NPCData> DEFAULT = new ReloadableHolder<>(RuneCraftory.modRes("default_npc"),
             new NPCData(null, null, Gender.UNDEFINED, List.of(), null, null, 1,
-                    Map.of(), Set.of(), Map.of(), null, null, null, 1, null, 0, RelationShipState.DEFAULT, List.of()));
+                    0, Map.of(), Map.of(), RelationShipState.DEFAULT, List.of(), Set.of(), null, 1, null, null, null));
 
     public static final Codec<NPCData> CODEC = RecordCodecBuilder.create(inst ->
             inst.group(
+                    Codec.STRING.optionalFieldOf("name").forGetter(d -> Optional.ofNullable(d.name)),
+                    Codec.STRING.optionalFieldOf("surname").forGetter(d -> Optional.ofNullable(d.surname)),
+                    CodecUtils.stringEnumCodec(Gender.class, Gender.UNDEFINED).fieldOf("gender").forGetter(NPCData::gender),
+                    RuneCraftoryNPCProfessions.PROFESSIONS.registry().byNameCodec().listOf().optionalFieldOf("profession").forGetter(d -> d.profession.isEmpty() ? Optional.empty() : Optional.of(d.profession)),
+                    NPCLookId.CODEC.listOf().optionalFieldOf("look").forGetter(d -> Optional.ofNullable(d.look == null || d.look.isEmpty() ? null : d.look)),
+                    WorldUtils.DATE.optionalFieldOf("birthday").forGetter(d -> Optional.ofNullable(d.birthday)),
+                    ExtraCodecs.NON_NEGATIVE_INT.fieldOf("weight").forGetter(NPCData::weight),
+                    ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("unique").forGetter(d -> d.unique == 0 ? Optional.empty() : Optional.of(d.unique)),
                     Codec.unboundedMap(ResourceLocation.CODEC.flatComapMap(ConversationContext::get, ctx -> DataResult.success(ctx.key())), ResourceLocation.CODEC)
                             .fieldOf("interactions").forGetter(d -> d.interactions),
-                    ResourceLocation.CODEC.listOf().fieldOf("required_quests").forGetter(d -> List.copyOf(d.requiredQuests)),
-
+                    Codec.unboundedMap(Codec.STRING, Gift.CODEC).fieldOf("gift_items").forGetter(NPCData::giftItems),
+                    RelationStruct.CODEC.optionalFieldOf("relation").forGetter(NPCData::relationStruct),
                     NPCSchedule.Schedule.CODEC.optionalFieldOf("schedule").forGetter(d -> Optional.ofNullable(d.schedule)),
                     NPCCombat.CODEC.optionalFieldOf("combat").forGetter(d -> {
                         NPCCombat combat = new NPCCombat(d.baseStats, d.statIncrease, d.baseLevel, d.combatActions);
                         if (combat.isNone())
                             return Optional.empty();
                         return Optional.of(combat);
-                    }),
-
-                    RelationStruct.CODEC.fieldOf("relation").forGetter(d -> new RelationStruct(d.relationShipState, d.possibleChildren)),
-                    Codec.unboundedMap(Codec.STRING, Gift.CODEC).fieldOf("gift_items").forGetter(NPCData::giftItems),
-
-                    NPCLookId.CODEC.listOf().optionalFieldOf("look").forGetter(d -> Optional.ofNullable(d.look == null || d.look.isEmpty() ? null : d.look)),
-                    WorldUtils.DATE.optionalFieldOf("birthday").forGetter(d -> Optional.ofNullable(d.birthday)),
-                    ExtraCodecs.NON_NEGATIVE_INT.fieldOf("weight").forGetter(NPCData::weight),
-                    ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("unique").forGetter(d -> d.unique == 0 ? Optional.empty() : Optional.of(d.unique)),
-
-                    Codec.STRING.optionalFieldOf("name").forGetter(d -> Optional.ofNullable(d.name)),
-                    Codec.STRING.optionalFieldOf("surname").forGetter(d -> Optional.ofNullable(d.surname)),
-                    CodecUtils.stringEnumCodec(Gender.class, Gender.UNDEFINED).fieldOf("gender").forGetter(NPCData::gender),
-                    RuneCraftoryNPCProfessions.PROFESSIONS.registry().byNameCodec().listOf().optionalFieldOf("profession").forGetter(d -> d.profession.isEmpty() ? Optional.empty() : Optional.of(d.profession))
-            ).apply(inst, (interactions, questHandler, schedule, combat, relation, giftItems, look, birthday, weight, unique, name, surname, gender, profession) ->
+                    })
+            ).apply(inst, (name, surname, gender, profession, look, birthday, weight, unique, interactions, giftItems, relation, schedule, combat) ->
                     new NPCData(name.orElse(null), surname.orElse(null), gender, profession.orElse(List.of()), look.orElse(null), birthday.orElse(null),
-                            weight, interactions, Set.copyOf(questHandler), giftItems, schedule.orElse(null), combat.map(d -> d.baseStats).orElse(null),
-                            combat.map(d -> d.statIncrease).orElse(null), combat.map(d -> d.baseLevel).orElse(1), combat.map(d -> d.npcAction).orElse(null),
-                            unique.orElse(0), relation.relationShipState, relation.possibleChildren)));
+                            weight, unique.orElse(0),
+                            interactions, giftItems, relation.map(RelationStruct::relationShipState).orElse(RelationShipState.DEFAULT), relation.map(RelationStruct::possibleChildren).orElse(List.of()), relation.map(RelationStruct::requiredQuests).orElse(Set.of()), schedule.orElse(null),
+                            combat.map(d -> d.baseLevel).orElse(1), combat.map(d -> d.baseStats).orElse(null),
+                            combat.map(d -> d.statIncrease).orElse(null), combat.map(d -> d.npcAction).orElse(null)
+                    )));
 
     public ReloadableHolder<ConversationSet> getConversation(ConversationContext convCtx) {
         ResourceLocation conversationId = this.interactions().get(convCtx);
@@ -120,13 +116,21 @@ public record NPCData(@Nullable String name, @Nullable String surname,
         NO_ROMANCE
     }
 
-    record RelationStruct(RelationShipState relationShipState, List<ResourceLocation> possibleChildren) {
+    private Optional<RelationStruct> relationStruct() {
+        if (this.relationShipState() == RelationShipState.DEFAULT && this.possibleChildren().isEmpty() && this.requiredQuests().isEmpty())
+            return Optional.empty();
+        return Optional.of(new RelationStruct(this.relationShipState(), this.possibleChildren(), this.requiredQuests()));
+    }
+
+    record RelationStruct(RelationShipState relationShipState, List<ResourceLocation> possibleChildren,
+                          Set<ResourceLocation> requiredQuests) {
 
         public static final Codec<RelationStruct> CODEC = RecordCodecBuilder.create(inst ->
                 inst.group(
-                        CodecUtils.stringEnumCodec(RelationShipState.class, RelationShipState.DEFAULT).fieldOf("relation_ship_state").forGetter(d -> d.relationShipState),
-                        ResourceLocation.CODEC.listOf().optionalFieldOf("possible_children").forGetter(d -> d.possibleChildren.isEmpty() ? Optional.empty() : Optional.of(d.possibleChildren))
-                ).apply(inst, (state, childs) -> new RelationStruct(state, childs.orElse(List.of()))));
+                        CodecUtils.stringEnumCodec(RelationShipState.class, RelationShipState.DEFAULT).optionalFieldOf("relation_ship_state").forGetter(d -> d.relationShipState == RelationShipState.DEFAULT ? Optional.empty() : Optional.of(d.relationShipState)),
+                        ResourceLocation.CODEC.listOf().optionalFieldOf("possible_children").forGetter(d -> d.possibleChildren.isEmpty() ? Optional.empty() : Optional.of(d.possibleChildren)),
+                        ResourceLocation.CODEC.listOf().optionalFieldOf("required_quests").forGetter(d -> d.requiredQuests().isEmpty() ? Optional.empty() : Optional.of(List.copyOf(d.requiredQuests)))
+                ).apply(inst, (state, childs, quests) -> new RelationStruct(state.orElse(RelationShipState.DEFAULT), childs.orElse(List.of()), Set.copyOf(quests.orElseGet(List::of)))));
     }
 
     record NPCCombat(@Nullable Map<Holder<Attribute>, Double> baseStats,
@@ -282,10 +286,10 @@ public record NPCData(@Nullable String name, @Nullable String surname,
                     throw new IllegalStateException("Missing interactions for " + convCtx);
             }
             return new NPCData(this.name, this.surname, this.gender, this.professions, this.look, this.birthday, this.weight,
-                    this.interactions,
-                    this.requiredQuests, this.giftItems, this.schedule,
-                    this.baseStats.isEmpty() ? null : this.baseStats, this.statIncrease.isEmpty() ? null : this.statIncrease,
-                    this.baseLevel, this.combatAction, this.unique, this.relationShipState, this.possibleChildIds);
+                    this.unique, this.interactions,
+                    this.giftItems, this.relationShipState, this.possibleChildIds, this.requiredQuests, this.schedule,
+                    this.baseLevel, this.baseStats.isEmpty() ? null : this.baseStats, this.statIncrease.isEmpty() ? null : this.statIncrease,
+                    this.combatAction);
         }
 
         public class ContextBuilder {

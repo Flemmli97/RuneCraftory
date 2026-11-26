@@ -29,12 +29,12 @@ public record NPCLook(NPCData.Gender gender, @Nullable String playerSkin, int we
             new NPCLook(NPCData.Gender.MALE, DEFAULT_SKIN, 0, Map.of(), List.of()));
 
     public static final Codec<NPCLook> CODEC = RecordCodecBuilder.create(inst ->
-            inst.group(Codec.STRING.optionalFieldOf("player_skin").forGetter(d -> Optional.ofNullable(d.playerSkin())),
-                    CodecUtils.stringEnumCodec(NPCData.Gender.class, NPCData.Gender.UNDEFINED).fieldOf("gender").forGetter(NPCLook::gender),
+            inst.group(CodecUtils.stringEnumCodec(NPCData.Gender.class, NPCData.Gender.UNDEFINED).fieldOf("gender").forGetter(NPCLook::gender),
+                    Codec.STRING.optionalFieldOf("player_skin").forGetter(d -> Optional.ofNullable(d.playerSkin())),
                     ExtraCodecs.NON_NEGATIVE_INT.fieldOf("weight").forGetter(NPCLook::weight),
                     NPCFeature.CODEC.listOf().fieldOf("additional_features").forGetter(d -> List.copyOf(d.additionalFeatures.values())),
                     ConditionalFeatures.CODEC.listOf().fieldOf("conditional_features").forGetter(NPCLook::conditionalFeatures)
-            ).apply(inst, (skin, gender, weight, features, conditionals) -> new NPCLook(gender, skin.orElse(null), weight, features
+            ).apply(inst, (gender, skin, weight, features, conditionals) -> new NPCLook(gender, skin.orElse(null), weight, features
                     .stream().collect(Collectors.toMap(
                             NPCFeature.NPCFeatureHolder::getType,
                             h -> h,
@@ -45,18 +45,15 @@ public record NPCLook(NPCData.Gender gender, @Nullable String playerSkin, int we
     public static final StreamCodec<RegistryFriendlyByteBuf, NPCLook> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public NPCLook decode(RegistryFriendlyByteBuf buf) {
-            String skin = null;
-            if (buf.readBoolean())
-                skin = buf.readUtf();
-            return new NPCLook(buf.readEnum(NPCData.Gender.class), skin, buf.readInt(), Map.of(), List.of());
+            return new NPCLook(buf.readEnum(NPCData.Gender.class), buf.readBoolean() ? buf.readUtf() : null, buf.readInt(), Map.of(), List.of());
         }
 
         @Override
         public void encode(RegistryFriendlyByteBuf buf, NPCLook look) {
+            buf.writeEnum(look.gender());
             buf.writeBoolean(look.playerSkin != null);
             if (look.playerSkin != null)
                 buf.writeUtf(look.playerSkin);
-            buf.writeEnum(look.gender());
             buf.writeInt(look.weight());
         }
     };

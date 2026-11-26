@@ -3,8 +3,8 @@ package io.github.flemmli97.runecraftory.api.datapack.npc;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.github.flemmli97.runecraftory.api.datapack.ShopItemProperties;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
@@ -21,7 +21,7 @@ import java.util.Random;
 public class GiftData {
 
     public static final Codec<GiftData> CODEC = RecordCodecBuilder.create(inst ->
-            inst.group(Codec.either(ShopItemProperties.TAG_CODEC, BuiltInRegistries.ITEM.byNameCodec())
+            inst.group(Codec.either(TagKey.hashedCodec(Registries.ITEM), BuiltInRegistries.ITEM.byNameCodec())
                             .listOf().fieldOf("items").forGetter(d -> d.items),
                     Range.CODEC.optionalFieldOf("xp_range").forGetter(d -> Optional.ofNullable(d.xp_range)),
                     ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("translations").forGetter(d -> d.translations)

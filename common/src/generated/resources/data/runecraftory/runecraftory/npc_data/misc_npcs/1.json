@@ -39,9 +39,5 @@
     "runecraftory:procreation_cooldown": "runecraftory:misc_npcs/1/procreation_cooldown",
     "runecraftory:talk": "runecraftory:misc_npcs/1/talk"
   },
-  "relation": {
-    "relation_ship_state": "DEFAULT"
-  },
-  "required_quests": [],
   "weight": 50
 }

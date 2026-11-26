@@ -48,21 +48,17 @@ public class ItemStat {
 
     public static final Codec<ItemStat> CODEC = RecordCodecBuilder.create((instance) ->
             instance.group(
-                    RuneCraftorySpells.SPELLS.registry().holderByNameCodec().optionalFieldOf("tier_3_Spell").forGetter(ItemStat::getTier3Spell),
-                    RuneCraftoryArmorEffects.ARMOR_EFFECTS.registry().holderByNameCodec().optionalFieldOf("armor_effect").forGetter(ItemStat::getArmorEffect),
-
-                    CodecUtils.stringEnumCodec(ItemElement.class, ItemElement.NONE).orElse(ItemElement.NONE).fieldOf("element").forGetter(ItemStat::element),
-                    RuneCraftorySpells.SPELLS.registry().holderByNameCodec().optionalFieldOf("tier_1_Spell").forGetter(ItemStat::getTier1Spell),
-                    RuneCraftorySpells.SPELLS.registry().holderByNameCodec().optionalFieldOf("tier_2_Spell").forGetter(ItemStat::getTier2Spell),
-
-                    Codec.unboundedMap(BuiltInRegistries.ATTRIBUTE.holderByNameCodec(), Codec.DOUBLE).fieldOf("item_stats").forGetter(ItemStat::itemStats),
-                    Codec.unboundedMap(BuiltInRegistries.ATTRIBUTE.holderByNameCodec(), Codec.DOUBLE).fieldOf("monster_bonus").forGetter(ItemStat::getMonsterGiftIncrease),
-
                     ExtraCodecs.NON_NEGATIVE_INT.fieldOf("buy_price").forGetter(ItemStat::getBuy),
                     ExtraCodecs.NON_NEGATIVE_INT.fieldOf("sell_price").forGetter(ItemStat::getSell),
-                    ExtraCodecs.NON_NEGATIVE_INT.fieldOf("upgrade_difficulty").forGetter(ItemStat::getDiff)
-            ).apply(instance, ((spell3, armorEffect, element, spell, spell2, atts, monster, buy, sell, upgrade) ->
-                    new ItemStat(buy, sell, upgrade, element, spell, spell2, spell3, armorEffect, atts, monster))));
+                    ExtraCodecs.NON_NEGATIVE_INT.fieldOf("upgrade_difficulty").forGetter(ItemStat::getDiff),
+                    CodecUtils.stringEnumCodec(ItemElement.class, ItemElement.NONE).orElse(ItemElement.NONE).fieldOf("element").forGetter(ItemStat::element),
+                    Codec.unboundedMap(BuiltInRegistries.ATTRIBUTE.holderByNameCodec(), Codec.DOUBLE).fieldOf("item_stats").forGetter(ItemStat::itemStats),
+                    RuneCraftorySpells.SPELLS.registry().holderByNameCodec().optionalFieldOf("tier_1_Spell").forGetter(ItemStat::getTier1Spell),
+                    RuneCraftorySpells.SPELLS.registry().holderByNameCodec().optionalFieldOf("tier_2_Spell").forGetter(ItemStat::getTier2Spell),
+                    RuneCraftorySpells.SPELLS.registry().holderByNameCodec().optionalFieldOf("tier_3_Spell").forGetter(ItemStat::getTier3Spell),
+                    RuneCraftoryArmorEffects.ARMOR_EFFECTS.registry().holderByNameCodec().optionalFieldOf("armor_effect").forGetter(ItemStat::getArmorEffect),
+                    Codec.unboundedMap(BuiltInRegistries.ATTRIBUTE.holderByNameCodec(), Codec.DOUBLE).fieldOf("monster_bonus").forGetter(ItemStat::getMonsterGiftIncrease)
+            ).apply(instance, ItemStat::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, ItemStat> STREAM_CODEC = new StreamCodec<>() {
 
         private static final StreamCodec<RegistryFriendlyByteBuf, Optional<Holder<Spell>>> SPELL_CODEC = ByteBufCodecs.optional(
@@ -71,9 +67,9 @@ public class ItemStat {
         @Override
         public ItemStat decode(RegistryFriendlyByteBuf buf) {
             return new ItemStat(buf.readInt(), buf.readInt(), buf.readInt(), buf.readEnum(ItemElement.class),
-                    SPELL_CODEC.decode(buf), SPELL_CODEC.decode(buf), SPELL_CODEC.decode(buf),
+                    StreamCodecUtils.ATTRIBUTE_CODEC.decode(buf), SPELL_CODEC.decode(buf), SPELL_CODEC.decode(buf), SPELL_CODEC.decode(buf),
                     ByteBufCodecs.optional(ByteBufCodecs.holderRegistry(RuneCraftoryArmorEffects.ARMOR_EFFECT_KEY)).decode(buf),
-                    StreamCodecUtils.ATTRIBUTE_CODEC.decode(buf), StreamCodecUtils.ATTRIBUTE_CODEC.decode(buf));
+                    StreamCodecUtils.ATTRIBUTE_CODEC.decode(buf));
         }
 
         @Override
@@ -82,13 +78,11 @@ public class ItemStat {
             buf.writeInt(prop.sellPrice);
             buf.writeInt(prop.upgradeDifficulty);
             buf.writeEnum(prop.element);
-
+            StreamCodecUtils.ATTRIBUTE_CODEC.encode(buf, prop.itemStats);
             SPELL_CODEC.encode(buf, prop.getTier2Spell());
             SPELL_CODEC.encode(buf, prop.getTier2Spell());
             SPELL_CODEC.encode(buf, prop.getTier2Spell());
             ByteBufCodecs.optional(ByteBufCodecs.holderRegistry(RuneCraftoryArmorEffects.ARMOR_EFFECT_KEY)).encode(buf, prop.getArmorEffect());
-
-            StreamCodecUtils.ATTRIBUTE_CODEC.encode(buf, prop.itemStats);
             StreamCodecUtils.ATTRIBUTE_CODEC.encode(buf, prop.monsterGiftIncrease);
         }
     };
@@ -105,9 +99,9 @@ public class ItemStat {
     private final Map<Holder<Attribute>, Double> monsterGiftIncrease;
 
     private ItemStat(int buyPrice, int sellPrice, int upgradeDifficulty, ItemElement element,
-                     Optional<Holder<Spell>> tier1Spell, Optional<Holder<Spell>> tier2Spell, Optional<Holder<Spell>> tier3Spell,
+                     Map<Holder<Attribute>, Double> itemStats, Optional<Holder<Spell>> tier1Spell, Optional<Holder<Spell>> tier2Spell, Optional<Holder<Spell>> tier3Spell,
                      Optional<Holder<ArmorEffect>> effect,
-                     Map<Holder<Attribute>, Double> itemStats, Map<Holder<Attribute>, Double> monsterGiftIncrease) {
+                     Map<Holder<Attribute>, Double> monsterGiftIncrease) {
         this.itemStats = createFor(itemStats);
         this.buyPrice = buyPrice;
         this.sellPrice = sellPrice;
@@ -286,8 +280,8 @@ public class ItemStat {
 
         public ItemStat build() {
             return new ItemStat(this.buyPrice, this.sellPrice, this.upgradeDifficulty, this.element,
-                    Optional.ofNullable(this.tier1Spell), Optional.ofNullable(this.tier2Spell), Optional.ofNullable(this.tier3Spell),
-                    Optional.ofNullable(this.armorEffect), this.itemStats, this.monsterGiftIncrease);
+                    this.itemStats, Optional.ofNullable(this.tier1Spell), Optional.ofNullable(this.tier2Spell), Optional.ofNullable(this.tier3Spell),
+                    Optional.ofNullable(this.armorEffect), this.monsterGiftIncrease);
         }
     }
 }

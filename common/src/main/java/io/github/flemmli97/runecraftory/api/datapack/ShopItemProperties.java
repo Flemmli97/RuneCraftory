@@ -2,7 +2,6 @@ package io.github.flemmli97.runecraftory.api.datapack;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.flemmli97.runecraftory.common.utils.CodecHelper;
 import io.github.flemmli97.runecraftory.common.utils.HolderUtils;
@@ -10,7 +9,6 @@ import io.github.flemmli97.tenshilib.common.utils.CodecUtils;
 import net.minecraft.advancements.critereon.EntityPredicate;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,16 +21,7 @@ import java.util.Optional;
 public record ShopItemProperties(ItemStack stack, UnlockType unlockType,
                                  Optional<EntityPredicate> predicate) {
 
-    public static final Codec<TagKey<Item>> TAG_CODEC = Codec.STRING.flatXmap(
-            r -> {
-                if (r.startsWith("#"))
-                    return DataResult.success(TagKey.create(Registries.ITEM, ResourceLocation.parse(r.substring(1))));
-                return DataResult.error(() -> "Not a tag value" + r);
-            },
-            l -> DataResult.success("#" + l.location())
-    );
-
-    public static final Codec<MultiItemValue> MULTI_ITEM_VALUE_CODEC = Codec.either(TAG_CODEC, CodecHelper.listOrSingle(CodecHelper.ITEM_OR_STACK))
+    public static final Codec<MultiItemValue> MULTI_ITEM_VALUE_CODEC = Codec.either(TagKey.hashedCodec(Registries.ITEM), CodecHelper.listOrSingle(CodecHelper.ITEM_OR_STACK))
             .xmap(MultiItemValue::new, v -> v.tag != null ? Either.left(v.tag) : Either.right(v.items));
 
     public static final Codec<IntermediaryShopItem> CODEC = RecordCodecBuilder.create((instance) ->

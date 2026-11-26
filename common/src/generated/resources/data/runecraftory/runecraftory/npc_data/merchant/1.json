@@ -51,9 +51,5 @@
     "runecraftory:spell_merchant",
     "runecraftory:rune_abilities_merchant"
   ],
-  "relation": {
-    "relation_ship_state": "DEFAULT"
-  },
-  "required_quests": [],
   "weight": 50
 }
