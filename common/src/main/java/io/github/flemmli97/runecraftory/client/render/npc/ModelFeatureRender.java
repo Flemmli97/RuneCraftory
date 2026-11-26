@@ -12,11 +12,12 @@ import net.minecraft.util.CommonColors;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public class ModelFeatureRender extends NPCFeatureRenderer<ModelAttachmentsType.ModelAttachmentsFeature> {
 
-    private static final Map<ResourceLocation, FeatureModel<NPCEntity>> MODELS_CACHE = new HashMap<>();
+    private static final Map<ResourceLocation, Optional<FeatureModel<NPCEntity>>> MODELS_CACHE = new HashMap<>();
     private static final Map<ResourceLocation, ResourceLocation> TEXTURE_CACHE = new HashMap<>();
 
     private static ResourceLocation textureFrom(ResourceLocation texture) {
@@ -42,14 +43,15 @@ public class ModelFeatureRender extends NPCFeatureRenderer<ModelAttachmentsType.
     private <E extends NPCEntity> void renderModel(ModelAttachmentsType.ModelAttachment attachment, NPCRender<E> renderer, E entity, PoseStack poseStack, MultiBufferSource buffer,
                                                    int packedLight, float partialTick,
                                                    float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        FeatureModel<NPCEntity> model = MODELS_CACHE.computeIfAbsent(attachment.model(), k -> {
+        Optional<FeatureModel<NPCEntity>> cache = MODELS_CACHE.computeIfAbsent(attachment.model(), k -> {
             try {
-                return new FeatureModel<>(attachment.model(), attachment.animation());
+                return Optional.of(new FeatureModel<>(attachment.model(), attachment.animation()));
             } catch (IllegalStateException e) {
                 RuneCraftory.LOGGER.error("Unable to load model {}", k, e);
-                return null;
+                return Optional.empty();
             }
         });
+        FeatureModel<NPCEntity> model = cache.orElse(null);
         if (model == null)
             return;
         poseStack.pushPose();

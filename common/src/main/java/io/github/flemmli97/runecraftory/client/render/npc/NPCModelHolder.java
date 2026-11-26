@@ -25,6 +25,10 @@ public class NPCModelHolder {
         return this.location;
     }
 
+    public boolean valid() {
+        return this.models.get(NPCTextureLayer.ModelType.SKIN_LAYER).getModel() != null;
+    }
+
     @SuppressWarnings("unchecked")
     public <T extends NPCEntity> HumanoidBasedModel<T> get(NPCTextureLayer.ModelType modelType) {
         return (HumanoidBasedModel<T>) this.models.get(modelType);

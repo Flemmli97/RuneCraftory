@@ -343,7 +343,11 @@ public class NPCRender<T extends NPCEntity> extends MobRenderer<T, HumanoidBased
     }
 
     protected NPCModelHolder getModelHolder(Pair<ResourceLocation, ResourceLocation> location) {
-        return this.models.computeIfAbsent(location, key -> new NPCModelHolder(location));
+        NPCModelHolder holder = this.models.computeIfAbsent(location, key -> new NPCModelHolder(location));
+        if (!holder.valid()) {
+            holder = this.models.computeIfAbsent(Pair.of(HumanoidModelLocations.DEFAULT_LOCATION, null), key -> new NPCModelHolder(location));
+        }
+        return holder;
     }
 
     protected NPCModelHolder getCurrent() {
