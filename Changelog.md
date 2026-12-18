@@ -1,3 +1,8 @@
+RuneCraftory 2.3.1
+================
+- Updated some datadriven stuff
+- Missing npc models dont crash and instead log things now
+
 RuneCraftory 2.3.0
 ================
 - Overhauled the questing system
